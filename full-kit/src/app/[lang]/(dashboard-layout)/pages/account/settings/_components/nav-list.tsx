@@ -1,11 +1,11 @@
 "use client"
 
-import Link from "next/link"
-import { useParams, usePathname } from "next/navigation"
+import { useParams, usePathname, useRouter } from "next/navigation"
 
 import type { LocaleType } from "@/types"
 
 import { linksData } from "../../_data/nav-list-links"
+import { useSettingsFormContext } from "../_contexts/settings-form-context"
 
 import { ensureLocalizedPathname } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -13,25 +13,40 @@ import { cn } from "@/lib/utils"
 export function NavList() {
   const params = useParams()
   const pathname = usePathname()
+  const router = useRouter()
 
   const locale = params.lang as LocaleType
+  const { isDirty, setPendingNavigation, setShowConfirmDialog } =
+    useSettingsFormContext()
+
+  function handleNavigation(targetPathname: string) {
+    if (isDirty && pathname !== targetPathname) {
+      setPendingNavigation(targetPathname)
+      setShowConfirmDialog(true)
+    } else {
+      router.push(targetPathname)
+    }
+  }
 
   return (
     <nav className="flex flex-wrap gap-4 text-sm text-muted-foreground md:flex-col">
       {linksData.map((link) => {
         const localizedPathname = ensureLocalizedPathname(link.href, locale)
+        const isActive = pathname === localizedPathname
 
         return (
-          <Link
+          <button
             key={link.title}
-            href={localizedPathname}
+            type="button"
+            onClick={() => handleNavigation(localizedPathname)}
             className={cn(
-              pathname === localizedPathname && "font-semibold text-primary" // Highlight the current page
+              "text-left transition-colors hover:text-primary",
+              isActive && "font-semibold text-primary"
             )}
-            aria-current={pathname === localizedPathname ? "page" : undefined}
+            aria-current={isActive ? "page" : undefined}
           >
             {link.title}
-          </Link>
+          </button>
         )
       })}
     </nav>

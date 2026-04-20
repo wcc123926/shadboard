@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -8,9 +8,11 @@ import type { ChangeEvent } from "react"
 import type { ProfileInfoFormType, UserType } from "../../../types"
 
 import { ProfileInfoSchema } from "../../_schemas/profile-info-form-schema"
+import { useSettingsFormContext } from "../../_contexts/settings-form-context"
 
 import { cn, getInitials } from "@/lib/utils"
 
+import { toast } from "@/hooks/use-toast"
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
 import { Button, ButtonLoading, buttonVariants } from "@/components/ui/button"
 import {
@@ -31,6 +33,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
+async function saveProfileInfo(
+  _data: ProfileInfoFormType
+): Promise<{ success: boolean; error?: string }> {
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+
+  if (Math.random() > 0.7) {
+    return { success: false, error: "Server error. Please try again." }
+  }
+
+  return { success: true }
+}
+
 export function ProfileInfoForm({ user }: { user: UserType }) {
   const [photoPreview, setPhotoPreview] = useState<string | undefined>(
     user?.avatar
@@ -38,6 +52,10 @@ export function ProfileInfoForm({ user }: { user: UserType }) {
 
   const form = useForm<ProfileInfoFormType>({
     resolver: zodResolver(ProfileInfoSchema),
+    defaultValues: {
+      ...user,
+      avatar: undefined,
+    },
     values: {
       ...user,
       avatar: undefined,
@@ -45,31 +63,64 @@ export function ProfileInfoForm({ user }: { user: UserType }) {
   })
 
   const { isSubmitting, isDirty } = form.formState
-  const isDisabled = isSubmitting || !isDirty // Disable button if form is unchanged or submitting
+  const isDisabled = isSubmitting || !isDirty
+  const { setIsDirty } = useSettingsFormContext()
 
-  async function onSubmit(_data: ProfileInfoFormType) {}
+  useEffect(() => {
+    setIsDirty(isDirty)
+  }, [isDirty, setIsDirty])
+
+  useEffect(() => {
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      if (isDirty) {
+        e.preventDefault()
+        e.returnValue = ""
+        return ""
+      }
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [isDirty])
+
+  async function onSubmit(data: ProfileInfoFormType) {
+    const result = await saveProfileInfo(data)
+
+    if (result.success) {
+      toast({
+        title: "Profile Updated",
+        description: "Your profile information has been saved successfully.",
+      })
+
+      form.reset(data)
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Save Failed",
+        description: result.error || "An error occurred while saving.",
+      })
+    }
+  }
 
   function handleResetForm() {
-    form.reset() // Reset the form to the initial state
-    setPhotoPreview(user?.avatar) // Reset photoPreview to the initial state
+    form.reset()
+    setPhotoPreview(user?.avatar)
   }
 
   function handleUploadPhoto(e: ChangeEvent<HTMLInputElement>) {
-    // Get the selected file from the file input
     const file = e.target.files?.[0]
 
     if (file) {
-      // Generate a temporary URL for the uploaded image for preview purposes
       const imageUrl = URL.createObjectURL(file)
 
       setPhotoPreview(imageUrl)
       form.setValue("avatar", file)
-      form.trigger("avatar") // Trigger validation for the "avatar" field
+      form.trigger("avatar")
     }
   }
 
   function handleRemovePhoto() {
-    form.resetField("avatar") // Reset the "avatar" field in the form to its initial state
+    form.resetField("avatar")
     setPhotoPreview(undefined)
   }
 
@@ -432,7 +483,10 @@ export function ProfileInfoForm({ user }: { user: UserType }) {
                       "INR",
                       "BRL",
                     ].map((currency) => (
-                      <SelectItem key={currency} value={currency.split(" ")[0]}>
+                      <SelectItem
+                        key={currency}
+                        value={currency.split(" ")[0]}
+                      >
                         {currency}
                       </SelectItem>
                     ))}
@@ -449,7 +503,11 @@ export function ProfileInfoForm({ user }: { user: UserType }) {
               <FormItem>
                 <FormLabel>Organization (Optional)</FormLabel>
                 <FormControl>
-                  <Input type="text" placeholder="Company Name" {...field} />
+                  <Input
+                    type="text"
+                    placeholder="Company Name"
+                    {...field}
+                  />
                 </FormControl>
                 <FormMessage />
               </FormItem>
