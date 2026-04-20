@@ -52,11 +52,9 @@ export function ProfileInfoForm({ user }: { user: UserType }) {
 
   const form = useForm<ProfileInfoFormType>({
     resolver: zodResolver(ProfileInfoSchema),
+    mode: "onBlur",
+    reValidateMode: "onChange",
     defaultValues: {
-      ...user,
-      avatar: undefined,
-    },
-    values: {
       ...user,
       avatar: undefined,
     },
