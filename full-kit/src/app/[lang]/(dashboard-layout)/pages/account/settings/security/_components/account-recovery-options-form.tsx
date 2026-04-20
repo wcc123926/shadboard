@@ -1,5 +1,6 @@
 "use client"
 
+import { useEffect } from "react"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { useForm } from "react-hook-form"
 
@@ -7,8 +8,10 @@ import type { ComponentProps } from "react"
 import type { AccountRecoveryOptionsFormType, UserType } from "../../../types"
 
 import { AccountRecoveryOptionsSchema } from "../_schemas/account-recovery-options-schema"
+import { useSettingsFormContext } from "../../_contexts/settings-form-context"
 
-import { ButtonLoading } from "@/components/ui/button"
+import { toast } from "@/hooks/use-toast"
+import { Button, ButtonLoading } from "@/components/ui/button"
 import {
   Form,
   FormControl,
@@ -20,6 +23,18 @@ import {
 } from "@/components/ui/form"
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
 
+async function saveAccountRecoveryOptions(
+  _data: AccountRecoveryOptionsFormType
+): Promise<{ success: boolean; error?: string }> {
+  await new Promise((resolve) => setTimeout(resolve, 1500))
+
+  if (Math.random() > 0.7) {
+    return { success: false, error: "Failed to save recovery options. Please try again." }
+  }
+
+  return { success: true }
+}
+
 interface AccountRecoveryOptionsFormProps extends ComponentProps<"form"> {
   user: UserType
 }
@@ -29,15 +44,58 @@ export function AccountRecoveryOptionsForm({
 }: AccountRecoveryOptionsFormProps) {
   const form = useForm<AccountRecoveryOptionsFormType>({
     resolver: zodResolver(AccountRecoveryOptionsSchema),
+    mode: "onBlur",
+    reValidateMode: "onChange",
     defaultValues: {
       option: user.accountReoveryOption,
     },
   })
 
   const { isSubmitting, isDirty } = form.formState
-  const isDisabled = isSubmitting || !isDirty // Disable button if form is unchanged or submitting
+  const isDisabled = isSubmitting || !isDirty
+  const { setIsDirty } = useSettingsFormContext()
 
-  function onSubmit(_data: AccountRecoveryOptionsFormType) {}
+  useEffect(() => {
+    if (isDirty) {
+      setIsDirty(true)
+    }
+  }, [isDirty, setIsDirty])
+
+  useEffect(() => {
+    function handleBeforeUnload(e: BeforeUnloadEvent) {
+      if (isDirty) {
+        e.preventDefault()
+        e.returnValue = ""
+        return ""
+      }
+    }
+
+    window.addEventListener("beforeunload", handleBeforeUnload)
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload)
+  }, [isDirty])
+
+  async function onSubmit(data: AccountRecoveryOptionsFormType) {
+    const result = await saveAccountRecoveryOptions(data)
+
+    if (result.success) {
+      toast({
+        title: "Recovery Options Saved",
+        description: "Your account recovery options have been updated successfully.",
+      })
+
+      form.reset(data)
+    } else {
+      toast({
+        variant: "destructive",
+        title: "Save Failed",
+        description: result.error || "An error occurred while saving.",
+      })
+    }
+  }
+
+  function handleResetForm() {
+    form.reset()
+  }
 
   return (
     <Form {...form}>
@@ -96,13 +154,24 @@ export function AccountRecoveryOptionsForm({
           )}
         />
 
-        <ButtonLoading
-          isLoading={isSubmitting}
-          disabled={isDisabled}
-          className="mt-2 w-fit"
-        >
-          Save
-        </ButtonLoading>
+        <div className="flex gap-x-2 mt-2">
+          <ButtonLoading
+            isLoading={isSubmitting}
+            disabled={isDisabled}
+            className="w-fit"
+          >
+            Save
+          </ButtonLoading>
+          <Button
+            type="reset"
+            variant="secondary"
+            className="w-fit"
+            disabled={isDisabled}
+            onClick={handleResetForm}
+          >
+            Reset
+          </Button>
+        </div>
       </form>
     </Form>
   )
