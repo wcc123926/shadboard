@@ -26,9 +26,10 @@ export function UnsavedChangesDialog() {
   } = useSettingsFormContext()
 
   function handleLeave() {
+    const targetUrl = pendingNavigation
     confirmNavigation()
-    if (pendingNavigation) {
-      router.push(pendingNavigation)
+    if (targetUrl) {
+      router.push(targetUrl)
     }
   }
 
